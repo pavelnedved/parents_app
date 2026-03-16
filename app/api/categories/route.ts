@@ -13,13 +13,13 @@ const CATEGORIES = [
   { id: "nature",     label: "自然意象", description: "Evoking mountains, rivers, and sky",   theme: "characters evoking natural imagery — mountains, rivers, seasons, stars, wind, moon" },
 ];
 
-async function fetchCategory(surname: string, cat: typeof CATEGORIES[0]): Promise<NameCategory> {
+async function fetchCategory(surname: string, cat: typeof CATEGORIES[0], genderDesc: string, lengthDesc: string): Promise<NameCategory> {
   const prompt = `You are an expert in Chinese names, culture, and classical literature.
 
-Generate exactly 5 Chinese given names for a baby with the surname "${surname}".
+Generate exactly 5 Chinese given names for ${genderDesc} with the surname "${surname}". Each given name must be ${lengthDesc} long.
 Category: ${cat.label} — focus on ${cat.theme}.
 
-Each name should be 1-2 characters. All names must pair well with "${surname}" and be genuine, culturally appropriate Chinese names.
+All names must pair well with "${surname}" and be genuine, culturally appropriate Chinese names.
 
 Return ONLY valid JSON:
 {
@@ -52,17 +52,19 @@ Pinyin must use proper tone marks. Meanings should be rich but concise (1-2 sent
 }
 
 export async function POST(req: NextRequest) {
-  const { surname } = await req.json();
+  const { surname, gender, nameLength } = await req.json();
   if (!surname) {
     return new Response(JSON.stringify({ error: "surname required" }), { status: 400 });
   }
+  const genderDesc = gender === "girl" ? "a girl" : "a boy";
+  const lengthDesc = nameLength === "1" ? "exactly 1 character" : "exactly 2 characters";
 
   // Stream results back as each category completes
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {
       const promises = CATEGORIES.map((cat) =>
-        fetchCategory(surname, cat).then((category) => {
+        fetchCategory(surname, cat, genderDesc, lengthDesc).then((category) => {
           // Send each category as it arrives
           controller.enqueue(encoder.encode(JSON.stringify({ category }) + "\n"));
         }).catch((err) => {

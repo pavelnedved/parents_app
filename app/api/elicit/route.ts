@@ -5,8 +5,11 @@ import type { NameEntry } from "@/lib/types";
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
 export async function POST(req: NextRequest) {
-  const { surname, round, picks }: { surname: string; round: number; picks: NameEntry[] } =
-    await req.json();
+  const { surname, round, picks, gender, nameLength }: {
+    surname: string; round: number; picks: NameEntry[]; gender: string; nameLength: string;
+  } = await req.json();
+  const genderDesc = gender === "girl" ? "a girl" : "a boy";
+  const lengthDesc = nameLength === "1" ? "exactly 1 character" : "exactly 2 characters";
 
   const picksDesc =
     picks.length === 0
@@ -28,8 +31,8 @@ Surname: "${surname}"
 ${picksDesc}
 ${roundDesc}
 
-Generate exactly 9 Chinese given names as candidates for this elicitation round.
-Each name should be 1-2 characters. Make them distinct from each other — varied in feel, meaning, and character choice.
+Generate exactly 9 Chinese given names for ${genderDesc} as candidates for this elicitation round.
+Every given name must be ${lengthDesc}. Make them distinct from each other — varied in feel, meaning, and character choice.
 
 Return ONLY valid JSON:
 {

@@ -10,6 +10,8 @@ function ElicitContent() {
   const round = parseInt(searchParams.get("round") || "1");
 
   const [surname, setSurname] = useState("");
+  const [gender, setGender] = useState("boy");
+  const [nameLength, setNameLength] = useState("2");
   const [candidates, setCandidates] = useState<NameEntry[]>([]);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [loading, setLoading] = useState(false);
@@ -18,10 +20,17 @@ function ElicitContent() {
     const s = sessionStorage.getItem("surname");
     if (!s) { router.replace("/"); return; }
     setSurname(s);
+    setGender(sessionStorage.getItem("gender") || "boy");
+    setNameLength(sessionStorage.getItem("nameLength") || "2");
 
     const roundData = sessionStorage.getItem(`round${round}`);
     if (!roundData) { router.replace("/"); return; }
-    setCandidates(JSON.parse(roundData));
+
+    const all: NameEntry[] = JSON.parse(roundData);
+    const targetLength = parseInt(sessionStorage.getItem("nameLength") || "2");
+    // Filter client-side as a safety net in case LLM slips
+    const filtered = all.filter((n) => n.characters.length === targetLength);
+    setCandidates(filtered.length >= 3 ? filtered : all);
     setSelected(new Set());
     setLoading(false);
   }, [round, router]);
@@ -52,7 +61,7 @@ function ElicitContent() {
         const res = await fetch("/api/elicit", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ surname, round: round + 1, picks: allPicks }),
+          body: JSON.stringify({ surname, round: round + 1, picks: allPicks, gender, nameLength }),
         });
         if (!res.ok) throw new Error("elicit failed");
         const data = await res.json();
@@ -80,7 +89,6 @@ function ElicitContent() {
 
   return (
     <div className="space-y-8">
-      {/* Header */}
       <div className="text-center">
         <div className="flex justify-center gap-2 mb-4">
           {[1, 2, 3].map((r) => (
@@ -103,7 +111,6 @@ function ElicitContent() {
         </p>
       </div>
 
-      {/* Name cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {candidates.map((name, i) => {
           const isSelected = selected.has(i);
@@ -122,24 +129,19 @@ function ElicitContent() {
                 transform: isSelected ? "scale(1.02)" : "scale(1)",
               }}
             >
-              <div className="text-3xl mb-2">
-                {surname}{name.characters}
-              </div>
+              <div className="text-3xl mb-2">{surname}{name.characters}</div>
               <div
                 className="text-sm font-medium"
                 style={{ color: isSelected ? "rgba(255,255,255,0.85)" : "var(--gold)" }}
               >
                 {name.pinyin}
               </div>
-              {isSelected && (
-                <div className="mt-3 text-xs font-bold opacity-80">✓</div>
-              )}
+              {isSelected && <div className="mt-3 text-xs font-bold opacity-80">✓</div>}
             </button>
           );
         })}
       </div>
 
-      {/* Next button */}
       <div className="flex justify-center">
         <button
           onClick={handleNext}

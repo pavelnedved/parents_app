@@ -4,10 +4,39 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { NameCategory } from "@/lib/types";
 
+function Toggle({
+  options, value, onChange,
+}: {
+  options: { value: string; label: string }[];
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <div className="flex rounded-xl overflow-hidden border-2" style={{ borderColor: "var(--border)" }}>
+      {options.map((opt) => (
+        <button
+          key={opt.value}
+          type="button"
+          onClick={() => onChange(opt.value)}
+          className="flex-1 py-3 text-sm font-medium transition-all"
+          style={{
+            background: value === opt.value ? "var(--red)" : "var(--card)",
+            color: value === opt.value ? "white" : "var(--muted)",
+          }}
+        >
+          {opt.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function Home() {
   const [surname, setSurname] = useState("");
+  const [gender, setGender] = useState("boy");
+  const [nameLength, setNameLength] = useState("2");
   const [loading, setLoading] = useState(false);
-  const [progress, setProgress] = useState(0); // 0-100
+  const [progress, setProgress] = useState(0);
   const [error, setError] = useState("");
   const router = useRouter();
 
@@ -20,7 +49,6 @@ export default function Home() {
     setError("");
     setProgress(0);
 
-    // Fake smooth animation: crawl to 80% while real work happens
     let fakeP = 0;
     const ticker = setInterval(() => {
       fakeP = Math.min(fakeP + Math.random() * 4, 80);
@@ -31,7 +59,7 @@ export default function Home() {
       const res = await fetch("/api/categories", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ surname: s }),
+        body: JSON.stringify({ surname: s, gender, nameLength }),
       });
 
       if (!res.ok || !res.body) throw new Error("Failed");
@@ -47,7 +75,6 @@ export default function Home() {
         for (const line of lines) {
           const { category } = JSON.parse(line);
           categories.push(category);
-          // Each of 6 categories = real bump toward 90%
           setProgress(Math.round(80 + (categories.length / 6) * 10));
         }
       }
@@ -55,22 +82,21 @@ export default function Home() {
       clearInterval(ticker);
       setProgress(95);
 
-      // Kick off round 1 elicitation while user sees "95%"
-      const picks: never[] = [];
       const elicitRes = await fetch("/api/elicit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ surname: s, round: 1, picks }),
+        body: JSON.stringify({ surname: s, round: 1, picks: [], gender, nameLength }),
       });
       const elicitData = await elicitRes.json();
 
       setProgress(100);
       sessionStorage.setItem("surname", s);
+      sessionStorage.setItem("gender", gender);
+      sessionStorage.setItem("nameLength", nameLength);
       sessionStorage.setItem("categories", JSON.stringify(categories));
       sessionStorage.setItem("picks", JSON.stringify([]));
       sessionStorage.setItem("round1", JSON.stringify(elicitData.candidates));
 
-      // Brief pause to show 100% then navigate
       await new Promise((r) => setTimeout(r, 400));
       router.push("/elicit?round=1");
     } catch {
@@ -119,6 +145,28 @@ export default function Home() {
             />
           </div>
 
+          <div>
+            <label className="block text-sm mb-2" style={{ color: "var(--muted)" }}>
+              Baby&apos;s gender
+            </label>
+            <Toggle
+              options={[{ value: "boy", label: "👦 Boy" }, { value: "girl", label: "👧 Girl" }]}
+              value={gender}
+              onChange={setGender}
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm mb-2" style={{ color: "var(--muted)" }}>
+              Given name length
+            </label>
+            <Toggle
+              options={[{ value: "1", label: "Single character　单字" }, { value: "2", label: "Two characters　双字" }]}
+              value={nameLength}
+              onChange={setNameLength}
+            />
+          </div>
+
           {error && <p className="text-sm text-center" style={{ color: "var(--red)" }}>{error}</p>}
 
           <button
@@ -135,15 +183,12 @@ export default function Home() {
           <p className="text-2xl" style={{ color: "var(--ink)" }}>
             Finding names for <strong>{surname}</strong>
           </p>
-
-          {/* Progress bar */}
           <div className="w-full h-2 rounded-full overflow-hidden" style={{ background: "var(--border)" }}>
             <div
               className="h-full rounded-full transition-all duration-500"
               style={{ width: `${progress}%`, background: "var(--red)" }}
             />
           </div>
-
           <p className="text-sm" style={{ color: "var(--muted)" }}>
             {loadingMessages[msgIndex]}
           </p>
