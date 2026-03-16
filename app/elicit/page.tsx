@@ -23,6 +23,7 @@ function ElicitContent() {
     if (!roundData) { router.replace("/"); return; }
     setCandidates(JSON.parse(roundData));
     setSelected(new Set());
+    setLoading(false);
   }, [round, router]);
 
   function toggleSelect(i: number) {
